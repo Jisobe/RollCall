@@ -1,5 +1,36 @@
 # RollCall
 
+**A computer vision helper for Yahtzee. Snap a photo of your roll, and RollCall reads every die, shows the faces in large print, and lists every scoring option.**
+
+![Python](https://img.shields.io/badge/python-3.14-3776AB?logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-custom%20CNN-EE4C2C?logo=pytorch&logoColor=white)
+![OpenCV](https://img.shields.io/badge/OpenCV-classical%20CV-5C3EE8?logo=opencv&logoColor=white)
+![SciPy](https://img.shields.io/badge/SciPy-cKDTree-8CAAE6?logo=scipy&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-UI-FF4B4B?logo=streamlit&logoColor=white)
+![Roboflow](https://img.shields.io/badge/Roboflow-labeling-6706CE)
+![uv](https://img.shields.io/badge/uv-package%20manager-DE5FE9?logo=uv&logoColor=white)
+![Status: completed course project](https://img.shields.io/badge/status-completed%20course%20project-lightgrey)
+
+> [!NOTE]
+> Completed course project, Summer 2026. Built for CS 898BA Computer Vision at Wichita State University. The repo is no longer maintained.
+
+<p align="center">
+  <img src="screenshots/pipeline-success.jpg" alt="RollCall pipeline output: five dice located and labeled 1, 6, 2, 3 and 5 with confidence scores" width="520">
+</p>
+
+| At a glance | |
+| --- | --- |
+| Classifier (test split) | **macro F1 0.920** from a CNN built from scratch, no pre-trained weights |
+| Classifier with perfect crops (Stage 1) | **93.0%** accuracy |
+| Full photo-to-score pipeline (Stage 2) | **52.0%** accuracy, **41-point** localization tax |
+| Main finding | The classifier is reliable. Finding the dice in the photo is the bottleneck. |
+
+## The App
+
+| Reading a roll and picking where to score it | Starting a new turn, with the running scorecard |
+| --- | --- |
+| ![RollCall app on roll 2 of 3: five dice read as large die faces with confidence scores, keep checkboxes, and a list of every open category with its points for this roll](screenshots/app-dice-read.png) | ![RollCall app at the start of a turn: five empty dice slots waiting for a photo, with the scorecard in the sidebar showing Ones, Small Straight and Chance filled in](screenshots/app-new-turn.png) |
+
 The `main` branch contains a more manual/custom approach to localization and classification to avoid using pre-train models. The `yolo` branch contains a approach that relies on a pre-trained YOLO model.
 
 ## Table of Contents
@@ -42,7 +73,7 @@ RollCall processes an image containing the faceup side of 1-5 standard six-sided
 The code is organized into three small packages (`classifier/`, `locator/`, `pipeline/`) plus top-level scripts for training, tuning, and evaluation. This mirrors the two-stage design: a classical-CV locator stage that finds each die in a photo, and a CNN classification stage that reads each dies face value.
 
 ```code
-JenniferIsobe-CS898BA-Project/
+RollCall/
 |- classifier/
 |   |- test/
 |   |   |- test_hyperparameters.py    # script for tuning and testing various hyperparameter configs
@@ -76,8 +107,8 @@ JenniferIsobe-CS898BA-Project/
 |   |- tuning/                        # test_hyperparameters.py results
 |- AI_LOG.md                          # Log of AI interactions used for this project
 |- app.py                             # Streamlit UI tying the pipeline and scorecard together
-|- INSTRUCTIONS.md                    # Project instructions provided
 |- RESEARCH.md                        # Literature review notes
+|- screenshots/                       # Result images used in this README
 ```
 
 ## Setup
@@ -319,6 +350,8 @@ Pure Yahtzee rules logic. Takes a list of dice values in and returns scores:
 
 The Streamlit UI. Session state tracks the 5 dice slots (value and confidence and keep flag), rolls used this turn (max 3), and the running `Scorecard`. Flow per roll: upload a photo of only the dice being (re)rolled -> `DiceInferencePipeline.process_photo()` fills the open slots -> any slot RollCall couldn't confidently read gets an inline manual-override dropdown -> player marks keepers -> once all 5 slots are filled, every open scorecard category's score for the current roll is shown live so the player can pick where to record it. Falls back to fully manual dice entry if no model checkpoint is loaded, so the rest of the app (scoring, keep/reroll flow) can still be run without a trained model.
 
+See [The App](#the-app) for screenshots.
+
 ### `milestone_2.py`
 
 A minimal, scripted (non-Streamlit) version of the same locate -> crop -> classify pipeline against one demo photo, used for midpoint testing and presenting. This script has not been maintained and should not be used.
@@ -359,6 +392,10 @@ early-stopping patience=15
 
 `run_20`'s wider train/validation-accuracy gap in the other direction (train below validation) is expected here: dropout is active during training but disabled at eval time, combined with aggressive augmentation on the train split only.
 
+| `run_20` training curves | `run_20` test-split confusion matrix |
+| --- | --- |
+| ![Loss and accuracy curves for run_20, train vs. validation over 60 epochs](screenshots/training-curves.png) | ![Confusion matrix for the run_20 checkpoint on the test split, counts and row-normalized](screenshots/test-confusion-matrix.png) |
+
 Test-split classifier evaluation (`test.py`, `run_20` checkpoint) - macro F1 0.920:
 
 | Face | Precision | Recall | F1 | Support |
@@ -390,6 +427,12 @@ These results indicate that the classifier is performing well given a good crop 
 - The locator logic under-performs and limits the ability of the overall application.
 - Low contrast (e.g., white dice on white marble) breaks the silhouette-based ensemble. Pip-clustering partially recovers these cases but is expensive to run.
 - Touching/adjacent dice remain an outstanding edge case for both silhouette contours (they merge into one blob) and pip clustering (pips from two dice can cluster together).
+
+<p align="center">
+  <img src="screenshots/pipeline-low-contrast-failure.jpg" alt="Low-contrast failure case: white dice on white marble, where the locator boxes empty patches of marble and misses all six dice" width="420">
+  <br>
+  <em>Low-contrast failure: on white marble the locator boxes empty patches of veining and misses the dice.</em>
+</p>
 
 ## Next Steps
 
